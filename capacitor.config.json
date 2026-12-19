@@ -1,0 +1,17 @@
+{
+  "appId": "com.tarsi.offlinefinance",
+  "appName": "Tarsi Finance",
+  "webDir": "dist",
+  "plugins": {
+    "CapacitorSQLite": {
+      "iosDatabaseLocation": "Library/CapacitorDatabase",
+      "androidIsEncryption": false,
+      "androidBiometric": {
+        "biometricAuth": false
+      }
+    },
+    "LocalNotifications": {
+      "iconColor": "#047857"
+    }
+  }
+}
