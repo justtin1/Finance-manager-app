@@ -12,6 +12,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify required project files
+        run: |
+          echo "Repository contents:"
+          ls -la
+          ls -la dist || true
+          test -f package.json || { echo "ERROR: package.json not found in repo root"; exit 1; }
+          test -f capacitor.config.json || { echo "ERROR: capacitor.config.json not found in repo root"; exit 1; }
+          test -f dist/index.html || { echo "ERROR: dist/index.html not found"; exit 1; }
+
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
@@ -22,21 +31,40 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
-
-      - name: Accept Android SDK licenses
-        run: |
-          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          fi
 
       - name: Install Capacitor dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Add Android platform and sync
         run: |
-          if [ ! -d android ]; then npx cap add android; fi
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
           npx cap sync android
+
+      - name: Patch Gradle packaging for SQLite
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+          const p = 'android/app/build.gradle';
+          if (fs.existsSync(p)) {
+            let g = fs.readFileSync(p, 'utf8');
+            if (!g.includes('build-data.properties')) {
+              g = g.replace(
+                /android\s*\{/,
+                "android {\n    packagingOptions {\n        exclude 'build-data.properties'\n    }"
+              );
+              fs.writeFileSync(p, g, 'utf8');
+              console.log('Patched android/app/build.gradle');
+            }
+          }
+          EOF
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
 
       - name: Build Debug APK
         working-directory: android
