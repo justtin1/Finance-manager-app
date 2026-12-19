@@ -9,9 +9,6 @@
       "androidBiometric": {
         "biometricAuth": false
       }
-    },
-    "LocalNotifications": {
-      "iconColor": "#047857"
     }
   }
 }
