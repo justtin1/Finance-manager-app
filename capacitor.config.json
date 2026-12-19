@@ -2,6 +2,7 @@
   "appId": "com.tarsi.offlinefinance",
   "appName": "Tarsi Finance",
   "webDir": "dist",
+  "backgroundColor": "#f4f5f7",
   "plugins": {
     "CapacitorSQLite": {
       "iosDatabaseLocation": "Library/CapacitorDatabase",
