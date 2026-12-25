@@ -2341,7 +2341,27 @@
       });
     }
 
+    function nativeSaveShare(filename, blob) {
+      try {
+        const C = window.Capacitor;
+        if (!(C && typeof C.isNativePlatform === "function" && C.isNativePlatform())) return false;
+        const P = C.Plugins || {};
+        if (!P.Filesystem || !P.Share) return false;
+        const reader = new FileReader();
+        reader.onload = function() {
+          const b64 = String(reader.result).split(",")[1] || "";
+          P.Filesystem.writeFile({ path: filename, data: b64, directory: "CACHE" })
+            .then(function(r) { return P.Share.share({ title: filename, url: r.uri, dialogTitle: "Save or share " + filename }); })
+            .then(function() { toast("Ready: " + filename); })
+            .catch(function(e) { if (!/cancel/i.test(String(e && e.message || e))) toast("Could not save file", true); });
+        };
+        reader.readAsDataURL(blob);
+        return true;
+      } catch (_e) { return false; }
+    }
+
     function downloadBlob(filename, blob) {
+      if (nativeSaveShare(filename, blob)) return true;
       try {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
