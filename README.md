@@ -34,3 +34,18 @@ Or push to GitHub: `.github/workflows/build-apk.yml` builds the APK in CI.
 ## Design notes
 
 Dark-first fintech dashboard: near-black tinted surfaces, a single emerald accent, tabular numerals for all money values, 44px touch targets, labelled chart legends (colour is never the only signal), and `prefers-reduced-motion` support.
+
+## iOS version
+
+The same `dist/index.html` runs on iPhone through Capacitor. iOS can only be built on macOS, so
+`.github/workflows/build-ios.yml` does it on GitHub's macOS runner:
+
+1. GitHub → **Actions** → **Build Tarsi iOS** → **Run workflow**.
+2. Download the `tarsi-finance-ios-unsigned-ipa` artifact (`Tarsi-Finance-unsigned.ipa`).
+3. Install it on your iPhone with **AltStore** or **Sideloadly** using your Apple ID
+   (free accounts must re-sign every 7 days; a paid $99/yr Developer account lasts a year).
+
+For TestFlight / App Store you need a paid Apple Developer account and signing certificates;
+on a Mac run `npm install && npx cap add ios && npx cap open ios` and archive from Xcode.
+
+CSV / backup exports open the iOS share sheet (Save to Files, AirDrop, etc.).

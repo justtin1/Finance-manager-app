@@ -1,0 +1,58 @@
+name: Build Tarsi iOS
+
+# iOS apps can only be built on macOS, so this runs on GitHub's macOS runner.
+# Output: an UNSIGNED .ipa you can sideload (AltStore / Sideloadly, free Apple ID),
+# plus a simulator build. For TestFlight / App Store, add signing (see README).
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ios:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Add iOS platform and sync
+        run: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+
+      - name: Add privacy strings and display settings to Info.plist
+        run: |
+          PL=ios/App/App/Info.plist
+          add() { /usr/libexec/PlistBuddy -c "Add :$1 string $2" $PL 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :$1 $2" $PL; }
+          add NSCameraUsageDescription "Take a photo of a receipt to attach to a transaction."
+          add NSPhotoLibraryUsageDescription "Choose a photo of a receipt to attach to a transaction."
+          add NSPhotoLibraryAddUsageDescription "Save exported files and receipts."
+          /usr/libexec/PlistBuddy -c "Add :UIUserInterfaceStyle string Dark" $PL 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" $PL 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" $PL 2>/dev/null || true
+
+      - name: Build unsigned app (device)
+        working-directory: ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R ios/App/build/Build/Products/Release-iphoneos/App.app out/Payload/
+          (cd out && zip -qry Tarsi-Finance-unsigned.ipa Payload)
+          ls -la out
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: tarsi-finance-ios-unsigned-ipa
+          path: out/Tarsi-Finance-unsigned.ipa
