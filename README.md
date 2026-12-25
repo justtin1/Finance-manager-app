@@ -1,1 +1,35 @@
-# Finance-manager-app
+# Finance-manager-app (Tarsi)
+
+An offline-first personal finance tracker for Android. No accounts, no cloud, no network calls. Everything is stored on the device (SQLite through Capacitor, with an IndexedDB/localStorage fallback in the browser).
+
+The whole UI lives in one file, `dist/index.html`, so there is no bundler. Capacitor wraps it into an APK.
+
+## Features
+
+- Wallets (cash, e-wallets, banks), transfers, net worth, hide-balances mode
+- Income, expense, refund, debt payment and balance adjustment entries
+- **Quick log bar** on Home: type `lunch 150 gcash` or `+ salary 25k`. The amount, account and category are detected locally from your words
+- Category budgets (daily to annual) with over-budget warnings
+- Goals, debts, receivables, bill split, recurring rules that auto-log
+- Spending-by-category donut with savings rate, 6-month income vs spending chart, 7-day / month bars
+- Offline Tarsi assistant (rule-based, no AI service) and a financial health score
+- Receipt scanner, templates, recently-deleted trash
+- 4-digit PIN lock
+- JSON backup and restore, CSV export, SQLite `.sql` export
+- Backup reminder when you have data but no recent backup
+- Dark mode by default, light theme available
+
+## Build the APK
+
+```bash
+npm install
+npx cap add android   # first time only
+npx cap sync android
+npx cap open android  # build / run from Android Studio
+```
+
+Or push to GitHub: `.github/workflows/build-apk.yml` builds the APK in CI.
+
+## Design notes
+
+Dark-first fintech dashboard: near-black tinted surfaces, a single emerald accent, tabular numerals for all money values, 44px touch targets, labelled chart legends (colour is never the only signal), and `prefers-reduced-motion` support.
