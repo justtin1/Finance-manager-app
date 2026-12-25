@@ -15,7 +15,8 @@ The whole UI lives in one file, `dist/index.html`, so there is no bundler. Capac
 - Offline Tarsi assistant (rule-based, no AI service) and a financial health score
 - Receipt scanner, templates, recently-deleted trash
 - 4-digit PIN lock
-- JSON backup and restore, CSV export, SQLite `.sql` export
+- JSON backup and restore, SQLite `.sql` export
+- **CSV import and export** (Settings): import from Excel, Google Sheets or another finance app. Columns are auto-detected (date, amount, debit/credit, category, account, transfers), with a preview, a column-mapping fix-up, duplicate skipping, and auto-creation of missing accounts/categories. Exports include a UTF-8 BOM so Excel opens them correctly, and a template can be downloaded
 - Backup reminder when you have data but no recent backup
 - Dark mode by default, light theme available
 
