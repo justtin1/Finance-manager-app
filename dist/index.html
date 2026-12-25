@@ -294,6 +294,10 @@
       border-color: rgba(52, 211, 153, 0.2);
     }
     @media (max-width: 520px) { .hdr-opt { display: none; } }
+    .imp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    @media (max-width: 520px) { .imp-hide-sm { display: none; } }
+    .imp-table th { text-align: left; color: var(--text-muted); font-weight: 600; padding: 4px 8px 6px 0; white-space: nowrap; }
+    .imp-table td { padding: 5px 8px 5px 0; border-top: 1px solid var(--border); white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
     .qlog {
       display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px;
       background: var(--bg-card); border: 1px solid var(--border);
@@ -3534,11 +3538,20 @@
         </div>
 
         <div class="card col">
+          <div class="section-label" style="margin:0">CSV Import & Export</div>
+          <div class="sec" style="font-size:12.5px;line-height:1.5">Move transactions between this app and Excel, Google Sheets or another finance app. Import matches common column names (date, amount, category, account, debit/credit…) and lets you fix the mapping before anything is saved.</div>
+          <div class="row" style="flex-wrap:wrap;gap:8px">
+            <label class="btn btn-primary" style="cursor:pointer">${ico("upload", 15)} Import CSV<input type="file" id="inpImportCsv" accept=".csv,.txt,text/csv,text/plain" class="hidden"/></label>
+            <button class="btn btn-soft" id="btnExportCsv2" type="button">${ico("download", 15)} Export CSV</button>
+            <button class="btn btn-ghost" id="btnCsvTemplate" type="button">Download template</button>
+          </div>
+        </div>
+
+        <div class="card col">
           <div class="section-label" style="margin:0">Offline Backup, Restore & Export</div>
           <div class="row" style="flex-wrap:wrap;gap:8px">
             <button class="btn btn-primary" id="btnExportJson" type="button">${ico("download", 15)} Export JSON Backup</button>
             <button class="btn btn-soft" id="btnExportSql" type="button">${ico("database", 15)} Export SQLite (.sql)</button>
-            <button class="btn btn-ghost" id="btnExportCsv" type="button">${ico("download", 15)} Export CSV</button>
             <label class="btn btn-ghost" style="cursor:pointer">${ico("upload", 15)} Restore JSON<input type="file" id="inpRestoreJson" accept=".json" class="hidden"/></label>
             <button class="btn btn-danger" id="btnResetDemo" type="button">Reset All Data (Start Fresh)</button>
           </div>
@@ -5127,12 +5140,384 @@
       }
     }
 
+    /* =====================================================================
+       N2. CSV EXPORT / IMPORT (works with Tarsi exports and other apps)
+       ===================================================================== */
+    const CSV_FIELDS = [
+      { key: "date", label: "Date", req: true, aliases: ["date","transactiondate","datetime","day","posteddate","timestamp","when"] },
+      { key: "time", label: "Time", aliases: ["time"] },
+      { key: "type", label: "Type", aliases: ["type","transactiontype","kind","flow","direction","incomeexpense"] },
+      { key: "title", label: "Title / description", aliases: ["title","description","name","payee","merchant","details","item","particulars"] },
+      { key: "category", label: "Category", aliases: ["category","categoryname","cat"] },
+      { key: "account", label: "Account", aliases: ["account","accountname","wallet","paymentmethod","fromaccount","from","source"] },
+      { key: "toAccount", label: "To account (transfers)", aliases: ["toaccount","transferto","destination","destinationaccount","to"] },
+      { key: "amount", label: "Amount", aliases: ["amount","value","total","sum","amountphp"] },
+      { key: "debit", label: "Debit / money out", aliases: ["debit","withdrawal","withdrawals","expense","expenses","out","moneyout","paidout"] },
+      { key: "credit", label: "Credit / money in", aliases: ["credit","deposit","deposits","income","inflow","moneyin","paidin"] },
+      { key: "notes", label: "Notes", aliases: ["notes","note","memo","remarks","comment","comments"] },
+    ];
+    const CSV_INTERNAL_TYPES = ["income","expense","transfer","refund","allowance","debt_payment","balance_adjustment"];
+
+    function csvCell(v) {
+      return '"' + String(strOr(v, "")).replace(/"/g, '""') + '"';
+    }
+
     function exportTransactionsCSV() {
-      const header = ["Date","Time","Type","Title","Category","Account","Amount","Notes"];
-      const q = function(v) { return `"${String(strOr(v, "")).replace(/"/g, '""')}"`; };
-      const lines = [header.join(",")];
-      activeTxs().forEach(function(t) { lines.push([t.date, t.time, t.type, t.title, catNameOr(t.categoryId, ""), accNameOr(t.accountId, ""), t.amount, t.notes].map(q).join(",")); });
-      downloadFile(`tarsi_transactions_${toLocalISO()}.csv`, lines.join("\n"), "text/csv");
+      const header = ["Date","Time","Type","Title","Category","Account","Amount","Notes","To Account"];
+      const lines = [header.map(csvCell).join(",")];
+      activeTxs().slice().sort(function(a, b) { return (a.date + a.time).localeCompare(b.date + b.time); }).forEach(function(t) {
+        lines.push([t.date, t.time, t.type, t.title, catNameOr(t.categoryId, ""), accNameOr(t.accountId, ""), t.amount, t.notes, t.toAccountId ? accNameOr(t.toAccountId, "") : ""].map(csvCell).join(","));
+      });
+      // BOM so Excel / Google Sheets read the file as UTF-8 (₱, accents).
+      downloadFile(`tarsi_transactions_${toLocalISO()}.csv`, "\uFEFF" + lines.join("\r\n") + "\r\n", "text/csv;charset=utf-8");
+    }
+
+    function downloadCsvTemplate() {
+      const rows = [
+        ["Date","Time","Type","Title","Category","Account","Amount","Notes","To Account"],
+        ["2026-12-01","08:30","expense","Lunch","Food","Cash","150.00","",""],
+        ["2026-12-01","09:00","income","Salary","Allowance & Income","GCash","25000.00","Monthly pay",""],
+        ["2026-12-02","18:15","transfer","Cash out","","GCash","2000.00","","Cash"],
+      ];
+      downloadFile("tarsi_import_template.csv", "\uFEFF" + rows.map(function(r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n", "text/csv;charset=utf-8");
+    }
+
+    function parseCsvText(text) {
+      if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+      const first = text.split(/\r\n|\n|\r/, 1)[0] || "";
+      const counts = { ",": 0, ";": 0, "\t": 0 };
+      let inQ = false;
+      for (let i = 0; i < first.length; i++) {
+        const ch = first[i];
+        if (ch === '"') inQ = !inQ;
+        else if (!inQ && counts[ch] !== undefined) counts[ch]++;
+      }
+      const delim = counts[";"] > counts[","] && counts[";"] >= counts["\t"] ? ";" : (counts["\t"] > counts[","] ? "\t" : ",");
+      const rows = [];
+      let row = [], cell = "", q = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { cell += '"'; i++; } else q = false;
+          } else cell += ch;
+        } else if (ch === '"') q = true;
+        else if (ch === delim) { row.push(cell); cell = ""; }
+        else if (ch === "\n" || ch === "\r") {
+          if (ch === "\r" && text[i + 1] === "\n") i++;
+          row.push(cell); cell = "";
+          rows.push(row); row = [];
+        } else cell += ch;
+      }
+      if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+      return rows.filter(function(r) { return r.some(function(c) { return String(c).trim() !== ""; }); });
+    }
+
+    function csvNorm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+
+    function guessCsvMapping(headers) {
+      const map = {}, used = {};
+      const norm = headers.map(csvNorm);
+      CSV_FIELDS.forEach(function(f) {
+        let idx = -1;
+        for (let a = 0; a < f.aliases.length && idx < 0; a++) {
+          const i = norm.indexOf(f.aliases[a]);
+          if (i >= 0 && !used[i]) idx = i;
+        }
+        map[f.key] = idx;
+        if (idx >= 0) used[idx] = true;
+      });
+      // Many bank exports only have a "Memo"/"Note" column; use it as the title.
+      if (map.title < 0 && map.notes >= 0) { map.title = map.notes; map.notes = -1; }
+      return map;
+    }
+
+    function parseCsvAmount(raw) {
+      let s = String(raw === undefined || raw === null ? "" : raw).trim();
+      if (!s) return NaN;
+      let neg = false;
+      if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+      if (/^[-\u2212]/.test(s)) neg = true;
+      if (/[-\u2212]\s*$/.test(s)) neg = true;
+      s = s.replace(/[^\d.,]/g, "");
+      if (!/\d/.test(s)) return NaN;
+      const lastDot = s.lastIndexOf("."), lastCom = s.lastIndexOf(",");
+      if (lastDot >= 0 && lastCom >= 0) {
+        if (lastCom > lastDot) s = s.replace(/\./g, "").replace(",", ".");
+        else s = s.replace(/,/g, "");
+      } else if (lastCom >= 0) {
+        s = /,\d{1,2}$/.test(s) && (s.match(/,/g) || []).length === 1 ? s.replace(",", ".") : s.replace(/,/g, "");
+      } else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, "");
+      const v = Number(s);
+      if (!isFinite(v)) return NaN;
+      return neg ? -v : v;
+    }
+
+    function parseCsvDate(raw, fmt) {
+      const s = String(raw || "").trim();
+      if (!s) return null;
+      const tm = function(h, mi, ap) {
+        if (h === undefined) return "";
+        let hh = Number(h);
+        if (ap) { ap = ap.toUpperCase(); if (ap === "PM" && hh < 12) hh += 12; if (ap === "AM" && hh === 12) hh = 0; }
+        return hh > 23 ? "" : `${pad2(hh)}:${mi}`;
+      };
+      const build = function(y, mo, d, time) {
+        y = Number(y); mo = Number(mo); d = Number(d);
+        if (y < 100) y += 2000;
+        const dt = new Date(y, mo - 1, d);
+        if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+        return { date: toLocalISO(dt), time: time || "" };
+      };
+      let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[T\s,]+(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*([AP]M)?)?/i);
+      if (m) return build(m[1], m[2], m[3], tm(m[4], m[5], m[6]));
+      m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})(?:[T\s,]+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?)?/i);
+      if (m) {
+        const dmy = fmt === "dmy";
+        return build(m[3], dmy ? m[2] : m[1], dmy ? m[1] : m[2], tm(m[4], m[5], m[6]));
+      }
+      const t = Date.parse(s);
+      if (!isNaN(t)) {
+        const dt = new Date(t);
+        return { date: toLocalISO(dt), time: /\d:\d\d/.test(s) ? `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}` : "" };
+      }
+      return null;
+    }
+
+    function normCsvType(raw) {
+      const s = String(raw || "").trim().toLowerCase();
+      if (!s) return null;
+      if (CSV_INTERNAL_TYPES.indexOf(s) !== -1) return s;
+      if (/transfer/.test(s)) return "transfer";
+      if (/refund|reimburs/.test(s)) return "refund";
+      if (/allowance/.test(s)) return "allowance";
+      if (/income|credit|deposit|salary|earn|inflow|received|^in$/.test(s)) return "income";
+      if (/expense|debit|withdraw|payment|spend|outflow|purchase|^out$/.test(s)) return "expense";
+      return null;
+    }
+
+    function detectCsvDateFormat(rows, col) {
+      if (col < 0) return "mdy";
+      let dmy = false, mdy = false;
+      rows.forEach(function(r) {
+        const m = String(r[col] || "").trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.]\d{2,4}/);
+        if (!m) return;
+        if (Number(m[1]) > 12) dmy = true;
+        if (Number(m[2]) > 12) mdy = true;
+      });
+      return dmy && !mdy ? "dmy" : "mdy";
+    }
+
+    function analyzeCsvImport(parsed, cfg) {
+      const headers = parsed.headers, rows = parsed.rows, mp = cfg.map;
+      const get = function(r, key) { return mp[key] >= 0 ? String(r[mp[key]] === undefined ? "" : r[mp[key]]).trim() : ""; };
+      const dateFmt = cfg.dateFmt === "auto" ? detectCsvDateFormat(rows, mp.date) : cfg.dateFmt;
+      let hasNeg = false;
+      if (mp.amount >= 0) rows.forEach(function(r) { if (parseCsvAmount(r[mp.amount]) < 0) hasNeg = true; });
+      const existing = {};
+      const keyOf = function(date, amount, type, title, acc) { return [date, round2(amount).toFixed(2), type, String(title).toLowerCase(), String(acc).toLowerCase()].join("|"); };
+      if (cfg.skipDupes) {
+        activeTxs().forEach(function(t) {
+          const k = keyOf(t.date, t.type === "balance_adjustment" ? t.amount : Math.abs(t.amount), t.type, t.title || "", accNameOr(t.accountId, ""));
+          existing[k] = (existing[k] || 0) + 1;
+        });
+      }
+      const accByName = {}, catByName = {};
+      state.accounts.forEach(function(a) { accByName[String(a.name).trim().toLowerCase()] = a; });
+      const defaultAcc = cfg.defaultAcc === "__new__" ? { name: "Imported" } : getAccount(cfg.defaultAcc);
+      const out = { ready: [], dupes: 0, errors: [], newAccounts: {}, newCategories: {}, dateFmt: dateFmt, income: 0, expense: 0, minDate: "", maxDate: "" };
+      rows.forEach(function(r, i) {
+        const rowNo = i + 2;
+        const fail = function(msg) { out.errors.push({ row: rowNo, msg: msg }); };
+        const dt = parseCsvDate(get(r, "date"), dateFmt);
+        if (!dt) return fail(`Invalid date "${get(r, "date")}"`);
+        let type = mp.type >= 0 ? normCsvType(get(r, "type")) : null;
+        let amt = NaN;
+        if (mp.amount >= 0) amt = parseCsvAmount(r[mp.amount]);
+        else if (mp.debit >= 0 || mp.credit >= 0) {
+          const d = mp.debit >= 0 ? parseCsvAmount(r[mp.debit]) : NaN, c = mp.credit >= 0 ? parseCsvAmount(r[mp.credit]) : NaN;
+          if (c > 0) { amt = c; if (!type) type = "income"; }
+          else if (d > 0) { amt = d; if (!type) type = "expense"; }
+          else if (c < 0) { amt = -c; if (!type) type = "expense"; }
+          else if (d < 0) { amt = -d; if (!type) type = "income"; }
+        }
+        if (isNaN(amt)) return fail("Missing or invalid amount");
+        if (amt === 0) return fail("Amount is zero");
+        if (!type) {
+          if (cfg.sign === "expense") type = "expense";
+          else if (cfg.sign === "income") type = "income";
+          else type = hasNeg ? (amt < 0 ? "expense" : "income") : "expense";
+        }
+        const amount = type === "balance_adjustment" ? round2(amt) : round2(Math.abs(amt));
+        let accName = get(r, "account");
+        if (!accName) { if (!defaultAcc) return fail("No account in row and no default account"); accName = defaultAcc.name; }
+        const accKnown = Boolean(accByName[accName.toLowerCase()]);
+        if (!accKnown && cfg.createMissing) out.newAccounts[accName] = true;
+        let toName = "";
+        if (type === "transfer") {
+          toName = get(r, "toAccount");
+          if (!toName) return fail("Transfer has no destination account");
+          if (toName.toLowerCase() === accName.toLowerCase()) return fail("Transfer to the same account");
+          if (!cfg.createMissing && (!accKnown || !accByName[toName.toLowerCase()])) return fail("Transfer uses an account that doesn't exist");
+          if (!accByName[toName.toLowerCase()] && cfg.createMissing) out.newAccounts[toName] = true;
+        }
+        let catName = "";
+        if (type !== "transfer" && type !== "balance_adjustment") {
+          catName = get(r, "category");
+          if (catName) {
+            const kind = (type === "expense" || type === "debt_payment") ? "expense" : "income";
+            const known = state.categories.some(function(c) { return c.kind === kind && String(c.name).trim().toLowerCase() === catName.toLowerCase(); });
+            if (!known && cfg.createMissing) out.newCategories[kind + "|" + catName] = catName;
+          }
+        }
+        const title = get(r, "title").slice(0, 200);
+        const key = keyOf(dt.date, amount, type, title, accName);
+        if (cfg.skipDupes && existing[key] > 0) { existing[key]--; out.dupes++; return; }
+        const time = dt.time || get(r, "time").replace(/^(\d{1,2}):(\d{2}).*$/, function(_m, h, mi) { return `${pad2(h)}:${mi}`; }) || "12:00";
+        out.ready.push({ date: dt.date, time: /^\d{2}:\d{2}$/.test(time) ? time : "12:00", type: type, amount: amount, title: title, notes: get(r, "notes").slice(0, 500), accName: accName, toName: toName, catName: catName });
+        if (isIncomeType(type)) out.income += amount; else if (type === "expense" || type === "debt_payment") out.expense += amount;
+        if (!out.minDate || dt.date < out.minDate) out.minDate = dt.date;
+        if (!out.maxDate || dt.date > out.maxDate) out.maxDate = dt.date;
+      });
+      return out;
+    }
+
+    function applyCsvImport(result, cfg) {
+      const accByName = {}, now = new Date().toISOString();
+      state.accounts.forEach(function(a) { accByName[String(a.name).trim().toLowerCase()] = a; });
+      const ensureAccount = function(name) {
+        const k = name.toLowerCase();
+        if (accByName[k]) return accByName[k];
+        const a = {
+          id: uid("acc"), name: name, type: "Cash on hand", currency: state.settings.currency || "PHP",
+          icon: "wallet", color: COLOR_SWATCHES[state.accounts.length % COLOR_SWATCHES.length], fgColor: "#ffffff", mark: "", templateId: null, customImg: null,
+          startingBalance: 0, maintainingBalance: 0, annualInterestRate: 0,
+          interestFrequency: "Monthly", withholdingTaxRate: 20, includeInNet: true, archived: false,
+          groupId: "", dueDate: "", creditLimit: 0, notes: "Created by CSV import", sortOrder: state.accounts.length,
+        };
+        state.accounts.push(a); accByName[k] = a;
+        return a;
+      };
+      const fallbackCat = function(kind) {
+        const id = kind === "income" ? "cat_salary" : "cat_other";
+        return getCategory(id) || state.categories.find(function(c) { return c.kind === kind && c.enabled; }) || null;
+      };
+      const ensureCategory = function(kind, name) {
+        if (!name) return fallbackCat(kind);
+        const hit = state.categories.find(function(c) { return c.kind === kind && String(c.name).trim().toLowerCase() === name.toLowerCase(); });
+        if (hit) { hit.enabled = true; return hit; }
+        if (!cfg.createMissing) return fallbackCat(kind);
+        const c = {
+          id: uid("cat"), name: name, kind: kind, icon: "other", color: COLOR_SWATCHES[state.categories.length % COLOR_SWATCHES.length],
+          budgetAmount: 0, budgetPeriod: "Monthly", rollover: false, enabled: true, isDefault: false,
+        };
+        state.categories.push(c);
+        return c;
+      };
+      const made = [];
+      result.ready.forEach(function(r) {
+        const acc = (cfg.createMissing || accByName[r.accName.toLowerCase()]) ? ensureAccount(r.accName) : ensureAccount(cfg.defaultAccName);
+        let to = null;
+        if (r.type === "transfer") to = ensureAccount(r.toName);
+        let cat = null;
+        if (r.type !== "transfer" && r.type !== "balance_adjustment") cat = ensureCategory((r.type === "expense" || r.type === "debt_payment") ? "expense" : "income", r.catName);
+        made.push({
+          id: uid("tx"), type: r.type, amount: r.amount, categoryId: cat ? cat.id : null, accountId: acc.id,
+          toAccountId: to ? to.id : null, debtId: null, date: r.date, time: r.time, title: r.title, notes: r.notes,
+          attachment: null, recurringFreq: "", deleted: false, createdAt: now,
+        });
+      });
+      state.transactions = made.concat(state.transactions);
+      scheduleSave(); render();
+      return made.length;
+    }
+
+    function openCsvImportModal(fileName, text) {
+      const rows = parseCsvText(text);
+      if (rows.length < 2) { toast("That CSV has no data rows", true); return; }
+      const headers = rows[0].map(function(h) { return String(h).trim(); });
+      const parsed = { headers: headers, rows: rows.slice(1) };
+      const accounts = state.accounts.filter(function(a) { return !a.archived; });
+      const cfg = {
+        map: guessCsvMapping(headers), dateFmt: "auto", sign: "auto", skipDupes: true, createMissing: true,
+        defaultAcc: accounts.length ? accounts[0].id : "__new__", defaultAccName: accounts.length ? accounts[0].name : "Imported",
+      };
+      const colOpts = function(sel) {
+        return `<option value="-1">(not in file)</option>` + headers.map(function(h, i) { return `<option value="${i}" ${sel === i ? "selected" : ""}>${esc(h || "Column " + (i + 1))}</option>`; }).join("");
+      };
+      const renderPreview = function() {
+        const res = analyzeCsvImport(parsed, cfg);
+        const box = document.getElementById("impPreview");
+        const sample = res.ready.slice(0, 5);
+        const newAcc = Object.keys(res.newAccounts).filter(function(n) { return !state.accounts.some(function(a) { return String(a.name).trim().toLowerCase() === n.toLowerCase(); }); });
+        const newCat = Object.keys(res.newCategories).map(function(k) { return res.newCategories[k]; });
+        box.innerHTML = `
+          <div class="row" style="flex-wrap:wrap;gap:6px">
+            <span class="badge badge-green">${res.ready.length} ready</span>
+            <span class="badge badge-muted">${res.dupes} already in app</span>
+            <span class="badge ${res.errors.length ? "badge-red" : "badge-muted"}">${res.errors.length} skipped (errors)</span>
+          </div>
+          ${res.ready.length ? `<div class="sec" style="font-size:12.5px;margin-top:8px">${esc(parseLocalDate(res.minDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))} to ${esc(parseLocalDate(res.maxDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))} • money in <strong class="pos">${esc(fmtMoney(res.income, "PHP", { hideOverride: true }))}</strong> • money out <strong class="neg">${esc(fmtMoney(res.expense, "PHP", { hideOverride: true }))}</strong></div>
+          <div class="muted" style="font-size:11.5px;margin-top:4px">Importing changes your account balances by these amounts.</div>` : ""}
+          ${newAcc.length ? `<div class="sec" style="font-size:12.5px;margin-top:6px">New accounts: <strong>${esc(newAcc.join(", "))}</strong></div>` : ""}
+          ${newCat.length ? `<div class="sec" style="font-size:12.5px;margin-top:2px">New categories: <strong>${esc(newCat.slice(0, 8).join(", "))}${newCat.length > 8 ? "…" : ""}</strong></div>` : ""}
+          ${sample.length ? `<div style="overflow-x:auto;margin-top:10px"><table class="imp-table"><thead><tr><th>Date</th><th>Title</th><th class="imp-hide-sm">Type</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead><tbody>${sample.map(function(r) {
+            return `<tr><td>${esc(r.date)}</td><td>${esc(r.title || "—")}</td><td class="imp-hide-sm">${esc(r.type)}</td><td>${esc(r.accName)}${r.toName ? " → " + esc(r.toName) : ""}</td><td class="tabular" style="text-align:right">${esc(fmtMoney(r.amount, "PHP", { hideOverride: true }))}</td></tr>`;
+          }).join("")}</tbody></table></div>` : ""}
+          ${res.errors.length ? `<div class="muted" style="font-size:11.5px;margin-top:10px">First problems: ${res.errors.slice(0, 4).map(function(e) { return `row ${e.row}: ${esc(e.msg)}`; }).join(" • ")}</div>` : ""}`;
+        const ok = document.getElementById("impGo");
+        ok.disabled = res.ready.length === 0;
+        ok.textContent = res.ready.length ? `Import ${res.ready.length} transaction${res.ready.length === 1 ? "" : "s"}` : "Nothing to import";
+        cfg._result = res;
+      };
+      openModal({
+        title: "Import CSV", wide: true,
+        bodyHtml: `
+          <div class="sec" style="font-size:12.5px;margin-bottom:10px"><strong>${esc(fileName)}</strong> • ${parsed.rows.length} rows. Check the columns were matched correctly.</div>
+          <div class="grid grid-md-2" style="gap:10px">
+            ${CSV_FIELDS.map(function(f) { return `<div class="field"><label>${esc(f.label)}${f.req ? " *" : ""}</label><select class="select" data-imp-map="${f.key}">${colOpts(cfg.map[f.key])}</select></div>`; }).join("")}
+          </div>
+          <div class="grid grid-md-2" style="gap:10px;margin-top:6px">
+            <div class="field"><label>Date format (for 01/02/2026)</label><select class="select" id="impDate"><option value="auto">Auto-detect</option><option value="mdy">Month / Day / Year</option><option value="dmy">Day / Month / Year</option></select></div>
+            <div class="field"><label>If there's no type column</label><select class="select" id="impSign"><option value="auto">Auto (negative = expense)</option><option value="expense">Everything is an expense</option><option value="income">Everything is income</option></select></div>
+            <div class="field"><label>Account for rows without one</label><select class="select" id="impAcc">${accounts.map(function(a) { return `<option value="${esc(a.id)}">${esc(a.name)}</option>`; }).join("")}<option value="__new__" ${accounts.length ? "" : "selected"}>New account “Imported”</option></select></div>
+          </div>
+          <label class="row" style="gap:8px;margin-top:10px;font-size:13px"><input type="checkbox" id="impCreate" checked style="width:18px;height:18px;accent-color:var(--accent)"> Create accounts and categories that don't exist yet</label>
+          <label class="row" style="gap:8px;margin-top:6px;font-size:13px"><input type="checkbox" id="impDupes" checked style="width:18px;height:18px;accent-color:var(--accent)"> Skip rows already in the app (same date, amount, title, account)</label>
+          <div class="section-label" style="margin:14px 0 6px">Preview</div>
+          <div class="sub-tile" id="impPreview"></div>`,
+        footHtml: `<button class="btn btn-ghost" id="impCancel" type="button">Cancel</button><button class="btn btn-primary" id="impGo" type="button">Import</button>`,
+        onMount: function(root) {
+          const reread = function() {
+            root.querySelectorAll("[data-imp-map]").forEach(function(s) { cfg.map[s.dataset.impMap] = Number(s.value); });
+            cfg.dateFmt = document.getElementById("impDate").value;
+            cfg.sign = document.getElementById("impSign").value;
+            cfg.defaultAcc = document.getElementById("impAcc").value;
+            const opt = document.getElementById("impAcc").selectedOptions[0];
+            cfg.defaultAccName = cfg.defaultAcc === "__new__" ? "Imported" : opt.textContent;
+            cfg.createMissing = document.getElementById("impCreate").checked;
+            cfg.skipDupes = document.getElementById("impDupes").checked;
+            renderPreview();
+          };
+          root.querySelectorAll("select, input[type=checkbox]").forEach(function(el) { el.onchange = reread; });
+          document.getElementById("impCancel").onclick = closeModal;
+          document.getElementById("impGo").onclick = function() {
+            if (!cfg._result || !cfg._result.ready.length) return;
+            const n = applyCsvImport(cfg._result, cfg);
+            closeModal(); toast(`Imported ${n} transaction${n === 1 ? "" : "s"}`);
+          };
+          reread();
+        },
+      });
+    }
+
+    function handleCsvFile(file) {
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) { toast("File is too large (max 8 MB)", true); return; }
+      const r = new FileReader();
+      r.onload = function() { openCsvImportModal(file.name, String(r.result || "")); };
+      r.onerror = function() { toast("Could not read that file", true); };
+      r.readAsText(file);
     }
 
     /* =====================================================================
@@ -5362,6 +5747,10 @@
       on("btnExportJson", function() { state.settings.lastBackupAt = new Date().toISOString(); scheduleSave(); downloadFile(`tarsi_backup_${toLocalISO()}.json`, JSON.stringify(state, null, 2), "application/json"); });
       on("btnExportSql", function() { downloadFile(`tarsi_sqlite_${toLocalISO()}.sql`, generateSQLiteSchemaSQL(), "application/sql"); });
       on("btnExportCsv", exportTransactionsCSV);
+      on("btnExportCsv2", exportTransactionsCSV);
+      on("btnCsvTemplate", downloadCsvTemplate);
+      const ic = document.getElementById("inpImportCsv");
+      if (ic) ic.onchange = function(e) { const f = e.target.files && e.target.files[0]; handleCsvFile(f); e.target.value = ""; };
       const rj = document.getElementById("inpRestoreJson");
       if (rj) rj.onchange = function(e) {
         const f = e.target.files && e.target.files[0]; if (!f) return;
