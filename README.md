@@ -49,3 +49,19 @@ For TestFlight / App Store you need a paid Apple Developer account and signing c
 on a Mac run `npm install && npx cap add ios && npx cap open ios` and archive from Xcode.
 
 CSV / backup exports open the iOS share sheet (Save to Files, AirDrop, etc.).
+
+## Android home-screen widgets
+
+Three widgets ship with the Android build (long-press the home screen → Widgets → Tarsi Finance):
+
+| Widget | Shows |
+| --- | --- |
+| **Net balance** | Total across included accounts, account count, spent today |
+| **Today** | Spent today, top category and its share |
+| **Quick log** | One-tap Expense, Income, Transfer, Adjust (and "+") that open the matching form |
+
+How it works: `native/android/` holds the widget classes, layouts and a tiny Capacitor plugin
+(`TarsiWidget`). `scripts/add-android-widgets.js` copies them into the generated `android/` project and
+registers them in the manifest (the build workflow runs it automatically). The app pushes fresh numbers to
+the widgets after every save; "today" figures reset to zero on a new day even if the app wasn't opened.
+If you hide balances in Settings, the widgets show dots instead of amounts.
