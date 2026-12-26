@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:padding="8dp" android:background="@drawable/tarsi_widget_bg">
+    <LinearLayout android:id="@+id/q_exp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:layout_margin="3dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/tarsi_tile_bg">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_w_minus" />
+        <TextView android:id="@+id/q_l_exp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+            android:text="Expense" android:textColor="#FFFFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/q_inc" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:layout_margin="3dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/tarsi_tile_bg">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_w_plus" />
+        <TextView android:id="@+id/q_l_inc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+            android:text="Income" android:textColor="#FFFFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/q_tr" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:layout_margin="3dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/tarsi_tile_bg">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_w_swap" />
+        <TextView android:id="@+id/q_l_tr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+            android:text="Transfer" android:textColor="#FFFFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/q_adj" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:layout_margin="3dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/tarsi_tile_bg">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_w_tune" />
+        <TextView android:id="@+id/q_l_adj" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+            android:text="Adjust" android:textColor="#FFFFFFFF" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
+    </LinearLayout>
+    <ImageView android:id="@+id/q_add" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+</LinearLayout>
