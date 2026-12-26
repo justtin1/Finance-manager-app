@@ -92,11 +92,26 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
-      - name: Build Debug APK
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Build Debug APK (retries on network errors)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt $attempt"
+            if ./gradlew assembleDebug --no-daemon; then exit 0; fi
+            echo "Build failed (often Maven rate limiting 429). Waiting before retry..."
+            sleep $((attempt * 45))
+          done
+          exit 1
 
       - name: Upload Tarsi APK Artifact
         uses: actions/upload-artifact@v4
