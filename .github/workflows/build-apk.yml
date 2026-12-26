@@ -65,6 +65,9 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Install home-screen widgets (Net balance, Today, Quick log)
+        run: node scripts/add-android-widgets.js
+
       - name: Patch Gradle packaging for SQLite
         run: |
           node <<'EOF'

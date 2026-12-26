@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="14dp" android:background="@drawable/tarsi_widget_bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="Quick log" android:textColor="#FFFFFFFF" android:textSize="19sp" android:textStyle="bold" android:maxLines="1" />
+        <ImageView android:id="@+id/q_add" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/ic_w_plus" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="6dp" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/q_exp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="4dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/tarsi_tile_bg">
+            <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_minus" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:text="Expense" android:textColor="#FFFFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/q_inc" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="4dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/tarsi_tile_bg">
+            <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_plus" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:text="Income" android:textColor="#FFFFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal">
+        <LinearLayout android:id="@+id/q_tr" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="4dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/tarsi_tile_bg">
+            <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_swap" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:text="Transfer" android:textColor="#FFFFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/q_adj" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="4dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/tarsi_tile_bg">
+            <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_tune" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:text="Adjust" android:textColor="#FFFFFFFF" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tarsi_w_net_desc">Your net balance across accounts</string>
+    <string name="tarsi_w_today_desc">What you spent today</string>
+    <string name="tarsi_w_quick_desc">One-tap expense, income, transfer and adjust</string>
+</resources>

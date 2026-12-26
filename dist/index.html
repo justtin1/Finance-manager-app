@@ -1478,8 +1478,72 @@
       }), 1500, false);
     }
 
+    // ---------- Android home-screen widget bridge (no-op outside the native app) ----------
+    function widgetPlugin() {
+      try {
+        const C = window.Capacitor;
+        if (C && typeof C.isNativePlatform === "function" && C.isNativePlatform() && C.Plugins && C.Plugins.TarsiWidget) return C.Plugins.TarsiWidget;
+      } catch (_e) {}
+      return null;
+    }
+
+    function computeWidgetData() {
+      const hide = Boolean(state.settings.hideBalances);
+      const money = function(n) { return hide ? "\u20b1\u2022\u2022\u2022\u2022" : fmtMoney(n, "PHP", { hideOverride: true }); };
+      const today = toLocalISO();
+      const live = state.accounts.filter(function(a) { return !a.archived; });
+      const todays = state.transactions.filter(function(t) { return !t.deleted && t.type === "expense" && t.date === today; });
+      const spent = todays.reduce(function(sum, t) { return sum + (Number(t.amount) || 0); }, 0);
+      const byCat = {};
+      todays.forEach(function(t) { byCat[t.categoryId] = (byCat[t.categoryId] || 0) + (Number(t.amount) || 0); });
+      let topId = null;
+      Object.keys(byCat).forEach(function(k) { if (topId === null || byCat[k] > byCat[topId]) topId = k; });
+      const topCat = topId ? getCategory(topId) : null;
+      return {
+        net: money(getNetWorthSummary().includedNetWorth),
+        accounts: live.length + (live.length === 1 ? " account" : " accounts"),
+        spent: money(spent),
+        zero: money(0),
+        topCat: topCat ? topCat.name : (topId ? "Other" : "No spending yet"),
+        topPct: topId && spent > 0 ? Math.round(byCat[topId] / spent * 100) + "%" : "",
+        day: today,
+      };
+    }
+
+    let widgetPushTimer = null;
+    function pushWidgetData() {
+      const w = widgetPlugin();
+      if (!w) return;
+      clearTimeout(widgetPushTimer);
+      widgetPushTimer = setTimeout(function() {
+        try { w.update(computeWidgetData()); } catch (_e) {}
+      }, 250);
+    }
+
+    function handleWidgetAction(type) {
+      if (!type) return;
+      if (type === "open") return;
+      if (!state.accounts.length) { toast("Create an account first"); return; }
+      const map = { expense: "expense", income: "income", transfer: "transfer", adjust: "balance_adjustment" };
+      openTxModal(null, { type: map[type] || "expense" });
+    }
+
+    function initWidgetBridge() {
+      const w = widgetPlugin();
+      if (!w) return;
+      try {
+        w.addListener("widgetAction", function(e) { handleWidgetAction(e && e.type); });
+        // give the saved data a moment to hydrate before opening a form
+        setTimeout(function() {
+          w.getLaunchAction().then(function(r) { handleWidgetAction(r && r.type); }, function() {});
+          pushWidgetData();
+        }, 900);
+      } catch (_e) {}
+    }
+
     function persistState() {
       try { state.settings.lastActiveTs = Date.now(); } catch (_e) {}
+      try { pushWidgetData(); } catch (_e) {}
       let jsonStr = "";
       try {
         jsonStr = JSON.stringify(state);
@@ -6137,6 +6201,7 @@
         render();
         window.__tarsiStage = "12: startup complete";
         setTimeout(function() { hydrateAsyncStorage(); }, 80);
+        initWidgetBridge();
       } catch (err) {
         console.error("Tarsi startup error:", err);
         const msg = (err && err.stack) ? err.stack : (err && err.message ? err.message : String(err));
